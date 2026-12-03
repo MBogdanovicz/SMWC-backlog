@@ -50,7 +50,7 @@ class SearchViewModelTest {
                 HttpClient(MockEngine { request ->
                     val term = request.url.parameters["f[name]"].orEmpty()
                     val page = request.url.parameters["n"]!!.toInt()
-                    requests += "$term#$page"
+                    requests += "$term#$page" + (request.url.parameters["u"]?.let { "|u=$it" } ?: "")
                     val hits = if ("f[author]" in request.url.parameters) emptyList() else names.filter { it.contains(term, ignoreCase = true) }
                     val body = buildJsonObject {
                         put("current_page", page)
@@ -131,6 +131,21 @@ class SearchViewModelTest {
         // Typing clears the message.
         vm.onQueryChange("Secret Hack 2")
         assertNull(vm.state.value.addedMessage)
+    }
+
+    @Test
+    fun waitingTabSearchesOnlyTheModerationQueue() = runTest {
+        val requests = mutableListOf<String>()
+        val vm = SearchViewModel(searchOver(names, requests = requests), BacklogRepository(MemoryStore()), waiting = true)
+        vm.settled()
+        vm.onQueryChange("mario")
+        vm.search()
+        vm.settled()
+        vm.loadMore()
+        vm.clear()
+        vm.settled()
+        assertTrue(requests.isNotEmpty())
+        assertTrue(requests.all { it.endsWith("|u=1") }, requests.toString())
     }
 
     @Test

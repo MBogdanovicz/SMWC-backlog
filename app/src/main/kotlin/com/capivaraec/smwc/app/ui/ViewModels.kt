@@ -49,8 +49,6 @@ private fun Throwable.userMessage(): String = when (this) {
 
 data class SearchUiState(
     val query: String = "",
-    /** Searches the hacks waiting for moderation instead of the accepted ones. */
-    val waiting: Boolean = false,
     /** The query the current results are for ("" = latest hacks). */
     val searchedQuery: String = "",
     val results: List<HackSummary> = emptyList(),
@@ -65,8 +63,16 @@ data class SearchUiState(
     val hasNext: Boolean get() = next != null
 }
 
-/** Searches run on submit, not on every keystroke, to stay under SMW Central's rate limit. */
-class SearchViewModel(private val search: HackSearch, private val backlog: BacklogRepository) : ViewModel() {
+/**
+ * Searches run on submit, not on every keystroke, to stay under SMW Central's rate limit.
+ * With [waiting] it lists and searches the hacks waiting for moderation instead of the accepted
+ * ones; each tab of the search screen has its own instance, so each keeps its own query and list.
+ */
+class SearchViewModel(
+    private val search: HackSearch,
+    private val backlog: BacklogRepository,
+    val waiting: Boolean = false,
+) : ViewModel() {
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state
     private var job: Job? = null
@@ -99,15 +105,7 @@ class SearchViewModel(private val search: HackSearch, private val backlog: Backl
 
     fun search() {
         val query = _state.value.query.trim()
-        val waiting = _state.value.waiting
         load { search.search(query, waiting) to query }
-    }
-
-    /** Switches between accepted hacks and hacks waiting for moderation, and searches again. */
-    fun setWaiting(waiting: Boolean) {
-        if (waiting == _state.value.waiting) return
-        _state.update { it.copy(waiting = waiting) }
-        search()
     }
 
     /** Empties the search box and shows the latest hacks again. */
