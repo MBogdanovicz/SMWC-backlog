@@ -3,6 +3,7 @@ package com.capivaraec.smwc.app
 import android.app.Application
 import android.util.Log
 import com.capivaraec.smwc.app.data.AppPreferences
+import com.capivaraec.smwc.app.data.AppUpdater
 import com.capivaraec.smwc.app.data.CleanRomStore
 import com.capivaraec.smwc.app.data.DriveAuthorizer
 import com.capivaraec.smwc.app.data.FileBacklogStore
@@ -17,6 +18,7 @@ import com.capivaraec.smwc.core.ra.RetroAchievementsClient
 import com.capivaraec.smwc.core.ra.RetroAchievementsRepository
 import com.capivaraec.smwc.core.rom.HackPatcher
 import com.capivaraec.smwc.core.rom.RomHashRepository
+import com.capivaraec.smwc.core.update.AppReleaseClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -62,6 +64,9 @@ class SmwcApplication : Application() {
     var backlogTab: Int? = null
 
     val preferences by lazy { AppPreferences(this) }
+
+    /** Settings → Check for update: newer GitHub releases, downloaded and installed over the app. */
+    val updater by lazy { AppUpdater(this, http, AppReleaseClient(http), appScope) }
 
     override fun onCreate() {
         super.onCreate()

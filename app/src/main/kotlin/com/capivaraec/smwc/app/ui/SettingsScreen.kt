@@ -1,5 +1,7 @@
 package com.capivaraec.smwc.app.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,17 +33,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.capivaraec.smwc.app.SmwcApplication
+import com.capivaraec.smwc.app.data.AppUpdater
+import com.capivaraec.smwc.app.data.UpdateState
 import com.capivaraec.smwc.app.ui.components.SectionLabel
 
-/** App settings: RetroAchievements account, clean ROM and theme. */
+/** App settings: RetroAchievements account, clean ROM, theme and app updates. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(app: SmwcApplication, onBack: () -> Unit) {
@@ -77,6 +85,90 @@ fun SettingsScreen(app: SmwcApplication, onBack: () -> Unit) {
                         )
                     }
                     Switch(checked = useSystemColors, onCheckedChange = app.preferences::setUseSystemColors)
+                }
+            }
+
+            SectionLabel("About")
+            SettingsCard { UpdateSection(app.updater) }
+        }
+    }
+}
+
+/**
+ * The installed version and a manual check for a newer GitHub release, which is then downloaded
+ * and installed (Android asks to confirm). Debug builds only link to the release.
+ */
+@Composable
+private fun UpdateSection(updater: AppUpdater) {
+    val state by updater.state.collectAsStateWithLifecycle()
+    val uri = LocalUriHandler.current
+    val context = LocalContext.current
+    // Back from "Install unknown apps": continue the update if it was allowed.
+    LifecycleResumeEffect(updater) {
+        updater.onResume()
+        onPauseOrDispose { }
+    }
+
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Version ${updater.installedVersionName}", style = MaterialTheme.typography.titleSmall)
+        val detail: String? = when (val s = state) {
+            UpdateState.Idle -> null
+            UpdateState.Checking -> "Checking GitHub for a new release…"
+            is UpdateState.UpToDate -> "You have the latest version (${s.latest})"
+            is UpdateState.Available -> when {
+                !updater.canSelfUpdate -> "Version ${s.release.version} is out. This is a debug build, a separate app from the release, so it can't update itself."
+                s.release.apk == null -> "Version ${s.release.version} is out, but it has no APK to install"
+                else -> "Version ${s.release.version} is available"
+            }
+            is UpdateState.NeedsPermission -> "To install updates, allow this app to install apps, then come back"
+            is UpdateState.Downloading -> "Downloading version ${s.release.version}…"
+            is UpdateState.Installing -> "Installing version ${s.release.version}. Confirm in Android's dialog; the app closes once it is updated."
+            is UpdateState.Failed -> s.message
+        }
+        detail?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state is UpdateState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        (state as? UpdateState.Downloading)?.let { s ->
+            if (s.progress != null) {
+                LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            when (val s = state) {
+                is UpdateState.Available -> {
+                    if (s.installable) {
+                        Button(shape = MaterialTheme.shapes.medium, onClick = { updater.install(s.release) }) { Text("Update") }
+                    }
+                    TextButton(onClick = { uri.openUri(s.release.pageUrl) }) { Text("What's new") }
+                }
+                is UpdateState.NeedsPermission -> {
+                    Button(shape = MaterialTheme.shapes.medium, onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()),
+                        )
+                    }) { Text("Allow") }
+                    TextButton(onClick = updater::check) { Text("Cancel") }
+                }
+                is UpdateState.Failed -> {
+                    if (s.release != null && updater.canSelfUpdate) {
+                        Button(shape = MaterialTheme.shapes.medium, onClick = { updater.install(s.release) }) { Text("Try again") }
+                        TextButton(onClick = { uri.openUri(s.release.pageUrl) }) { Text("Open on GitHub") }
+                    } else {
+                        Button(shape = MaterialTheme.shapes.medium, onClick = updater::check) { Text("Try again") }
+                    }
+                }
+                is UpdateState.Downloading, is UpdateState.Installing -> Unit
+                else -> {
+                    val checking = state == UpdateState.Checking
+                    OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = updater::check, enabled = !checking) {
+                        Text(if (checking) "Checking…" else "Check for update")
+                    }
                 }
             }
         }

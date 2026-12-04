@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Settings → Check for update installs the new release's APK over the app. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Google Play Services checks the Play Store to trust itself on devices whose Play
          Services is not signed with the usual key (e.g. the AYN Thor); since Android 11 the
@@ -24,5 +26,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The installer's answer to an update started from Settings (see AppUpdater). -->
+        <receiver
+            android:name=".data.UpdateInstallReceiver"
+            android:exported="false" />
     </application>
 </manifest>
