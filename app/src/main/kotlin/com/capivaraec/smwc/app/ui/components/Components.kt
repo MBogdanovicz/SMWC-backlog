@@ -71,6 +71,15 @@ fun AwaitingModerationChip(modifier: Modifier = Modifier) = InfoChip(
     content = MaterialTheme.colorScheme.onSecondaryContainer,
 )
 
+/** A file waiting for moderation that is a new version of a hack already on SMW Central. */
+@Composable
+fun UpdateChip(modifier: Modifier = Modifier) = InfoChip(
+    "Update",
+    modifier = modifier,
+    container = MaterialTheme.colorScheme.tertiaryContainer,
+    content = MaterialTheme.colorScheme.onTertiaryContainer,
+)
+
 @Composable
 fun InfoChip(
     text: String,

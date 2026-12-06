@@ -58,6 +58,7 @@ import com.capivaraec.smwc.app.ui.components.ListDetailLayout
 import com.capivaraec.smwc.app.ui.components.LocalSnackbar
 import com.capivaraec.smwc.app.ui.components.SectionLabel
 import com.capivaraec.smwc.app.ui.components.Thumbnail
+import com.capivaraec.smwc.app.ui.components.UpdateChip
 import com.capivaraec.smwc.app.ui.components.isWideLayout
 import com.capivaraec.smwc.core.api.HackSearch
 import com.capivaraec.smwc.core.backlog.BacklogStatus
@@ -101,7 +102,7 @@ fun SearchScreen(
             // Each tab has its own view model (created the first time the tab is shown, so the
             // waiting list is only fetched when asked for), which keeps its query and results.
             val waiting = tab == SearchTab.WAITING
-            val vm: SearchViewModel = viewModel(key = tab.name) { SearchViewModel(HackSearch(app.smwc), app.backlog, waiting) }
+            val vm: SearchViewModel = viewModel(key = tab.name) { SearchViewModel(HackSearch(app.smwc), app.backlog, waiting, app.pendingUpdates.takeIf { waiting }) }
             SearchList(vm, if (waiting) waitingList else approvedList, selectedId, open)
         }
     }
@@ -208,7 +209,13 @@ private fun SearchList(vm: SearchViewModel, listState: LazyListState, selectedId
             }
             items(state.results, key = { it.id }) { hack ->
                 // Every hack in the waiting tab awaits moderation, so the chip would only repeat the tab.
-                HackCard(hack, selected = hack.id == selectedId, showModeration = !vm.waiting, onClick = { onOpenHack(hack.id) })
+                HackCard(
+                    hack,
+                    selected = hack.id == selectedId,
+                    showModeration = !vm.waiting,
+                    isUpdate = hack.id in state.updates,
+                    onClick = { onOpenHack(hack.id) },
+                )
             }
             item {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
@@ -229,7 +236,7 @@ private fun SearchList(vm: SearchViewModel, listState: LazyListState, selectedId
 
 /** A search result: screenshot, name, authors and difficulty/exits/rating chips. */
 @Composable
-fun HackCard(hack: HackSummary, selected: Boolean, onClick: () -> Unit, showModeration: Boolean = true) {
+fun HackCard(hack: HackSummary, selected: Boolean, onClick: () -> Unit, showModeration: Boolean = true, isUpdate: Boolean = false) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
@@ -251,6 +258,7 @@ fun HackCard(hack: HackSummary, selected: Boolean, onClick: () -> Unit, showMode
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (showModeration && !hack.moderated) AwaitingModerationChip()
+                    if (isUpdate) UpdateChip()
                     DifficultyChip(hack.difficulty)
                     lengthDisplay(hack.length)?.let { InfoChip(it) }
                     hack.rating?.let { InfoChip("★ %.1f".format(it)) }

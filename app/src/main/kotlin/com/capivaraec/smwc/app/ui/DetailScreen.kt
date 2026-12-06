@@ -74,6 +74,7 @@ import com.capivaraec.smwc.app.ui.components.DifficultyChip
 import com.capivaraec.smwc.app.ui.components.InfoChip
 import com.capivaraec.smwc.app.ui.components.LocalSnackbar
 import com.capivaraec.smwc.app.ui.components.SectionLabel
+import com.capivaraec.smwc.app.ui.components.UpdateChip
 import com.capivaraec.smwc.core.backlog.BacklogStatus
 import com.capivaraec.smwc.core.model.HackDetail
 import com.capivaraec.smwc.core.model.lengthDisplay
@@ -96,6 +97,8 @@ fun DetailScreen(
     onOpenRaSet: (gameId: Long) -> Unit,
     /** Shows another hack in place of this one (its newer version). */
     onReplaceWithHack: (hackId: Long) -> Unit,
+    /** Opens another hack on top of this one (the accepted version of a pending update). */
+    onOpenHack: (hackId: Long) -> Unit = onReplaceWithHack,
 ) {
     val vm: DetailViewModel = viewModel(key = "hack-$hackId") { DetailViewModel(app, hackId) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -157,6 +160,9 @@ fun DetailScreen(
                     Header(detail)
                     if (detail.latestVersionId != null) {
                         NewerVersionNotice(inBacklog = entry != null, switching = switching, onSwitch = vm::switchToNewerVersion)
+                    }
+                    detail.previousVersionId?.takeIf { detail.isPendingUpdate }?.let { previousId ->
+                        PendingUpdateNotice(onOpenAccepted = { onOpenHack(previousId) })
                     }
                     // Unlinking is remembered in the hack's list entry, so it needs one.
                     RaSetCard(
@@ -246,6 +252,7 @@ private fun Header(detail: HackDetail) {
         if (byline.isNotEmpty()) Text(byline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!s.moderated) AwaitingModerationChip()
+            if (detail.isPendingUpdate) UpdateChip()
             DifficultyChip(s.difficulty)
             lengthDisplay(s.length)?.let { InfoChip(it) }
             s.rating?.let { InfoChip("★ %.1f".format(it)) }
@@ -494,6 +501,25 @@ private fun NewerVersionNotice(inBacklog: Boolean, switching: Boolean, onSwitch:
                     },
                 )
             }
+        }
+    }
+}
+
+/** On an update waiting for moderation: the version already accepted can be opened instead. */
+@Composable
+private fun PendingUpdateNotice(onOpenAccepted: () -> Unit) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "An update to a hack already on SMW Central.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = onOpenAccepted,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary),
+            ) { Text("Previous version") }
         }
     }
 }

@@ -38,8 +38,16 @@ data class HackDetail(
      * is a new file on SMW Central). Null while this is the latest.
      */
     val latestVersionId: Long? = null,
+    /**
+     * When this file is a new version of a hack already on SMW Central (e.g. an update waiting for
+     * moderation): the id of the version before it. Null for a hack's first submission.
+     */
+    val previousVersionId: Long? = null,
 ) {
     val pageUrl: String get() = hackPageUrl(summary.id)
+
+    /** A new version of a hack already on SMW Central that still waits for moderation. */
+    val isPendingUpdate: Boolean get() = !summary.moderated && previousVersionId != null
 }
 
 fun hackPageUrl(id: Long): String = "https://www.smwcentral.net/?p=section&a=details&id=$id"

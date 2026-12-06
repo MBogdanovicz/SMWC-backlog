@@ -211,6 +211,7 @@ private fun AppRoot(app: SmwcApplication) {
                                 nav.popBackStack()
                                 nav.navigate("hack/$newId")
                             },
+                            onOpenHack = { otherId -> nav.navigate("hack/$otherId") },
                         )
                     }
                     composable(

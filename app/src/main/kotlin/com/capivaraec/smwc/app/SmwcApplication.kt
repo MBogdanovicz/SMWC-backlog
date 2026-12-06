@@ -9,8 +9,10 @@ import com.capivaraec.smwc.app.data.DriveAuthorizer
 import com.capivaraec.smwc.app.data.FileBacklogStore
 import com.capivaraec.smwc.app.data.FileRaListCache
 import com.capivaraec.smwc.app.data.FileRaProgressCache
+import com.capivaraec.smwc.app.data.FilePreviousVersionStore
 import com.capivaraec.smwc.app.data.FileRomHashStore
 import com.capivaraec.smwc.app.data.RaCredentialsStore
+import com.capivaraec.smwc.core.api.PendingUpdates
 import com.capivaraec.smwc.core.api.SmwcClient
 import com.capivaraec.smwc.core.backlog.BacklogRepository
 import com.capivaraec.smwc.core.drive.DriveAppDataClient
@@ -45,6 +47,7 @@ class SmwcApplication : Application() {
     }
 
     val smwc by lazy { SmwcClient(http) }
+    val pendingUpdates by lazy { PendingUpdates(smwc, FilePreviousVersionStore(cacheDir)) }
     val backlog by lazy { BacklogRepository(FileBacklogStore(filesDir)) }
     val driveAuthorizer by lazy { DriveAuthorizer(this) }
     val drive by lazy { DriveAppDataClient(http, driveAuthorizer::accessToken) }

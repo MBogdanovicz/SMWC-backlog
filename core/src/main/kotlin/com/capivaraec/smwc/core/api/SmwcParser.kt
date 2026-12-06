@@ -51,6 +51,7 @@ object SmwcParser {
             sizeBytes = file.long("size"),
             screenshotUrls = (file["images"] ?: file["screenshots"]).stringList().map(::absoluteUrl),
             latestVersionId = file.latestVersionId(),
+            previousVersionId = file.previousVersionId(summary.id),
         )
     }
 
@@ -86,6 +87,16 @@ object SmwcParser {
             ?.long("id")
         return current ?: obsoletedBy
     }
+
+    /**
+     * The version this file replaces: the newest of the older files in the version list (ids grow
+     * with each submission). Null when the list has no older file.
+     */
+    private fun JsonObject.previousVersionId(ownId: Long): Long? =
+        (this["versions"] as? JsonArray).orEmpty()
+            .mapNotNull { (it as? JsonObject)?.long("id") }
+            .filter { it < ownId }
+            .maxOrNull()
 
     /**
      * The description as HTML: `fields` holds it rendered (with relative links made absolute);

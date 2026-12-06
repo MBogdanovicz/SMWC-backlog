@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.capivaraec.smwc.app.SmwcApplication
 import com.capivaraec.smwc.app.data.DriveConsentRequired
 import com.capivaraec.smwc.core.api.HackSearch
+import com.capivaraec.smwc.core.api.PendingUpdates
 import com.capivaraec.smwc.core.api.SearchCursor
 import com.capivaraec.smwc.core.api.SearchResult
 import com.capivaraec.smwc.core.api.SmwcRateLimitedException
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.collectLatest
 import com.capivaraec.smwc.core.ra.RaPlaytimeStats
 import com.capivaraec.smwc.core.ra.RaProgress
 import com.capivaraec.smwc.core.ra.RaTimes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -59,6 +61,8 @@ data class SearchUiState(
     val error: String? = null,
     /** Result of adding the typed name as a hack that is not on SMW Central. */
     val addedMessage: String? = null,
+    /** Waiting tab: the listed hacks that are updates of a hack already accepted (id → previous version's id). */
+    val updates: Map<Long, Long> = emptyMap(),
 ) {
     val hasNext: Boolean get() = next != null
 }
@@ -72,10 +76,13 @@ class SearchViewModel(
     private val search: HackSearch,
     private val backlog: BacklogRepository,
     val waiting: Boolean = false,
+    /** Tells updates from new hacks in the waiting tab; null where that is not shown. */
+    private val pendingUpdates: PendingUpdates? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state
     private var job: Job? = null
+    private var updatesJob: Job? = null
 
     init {
         search() // latest hacks
@@ -122,6 +129,7 @@ class SearchViewModel(
 
     private fun load(append: Boolean = false, fetch: suspend () -> Pair<SearchResult, String>) {
         job?.cancel()
+        updatesJob?.cancel()
         // A new search clears the list, so the progress indicator is in view (a loose search can take a few seconds).
         _state.update {
             if (append) it.copy(loading = true, error = null)
@@ -140,8 +148,37 @@ class SearchViewModel(
                             loading = false,
                         )
                     }
+                    findUpdates()
                 }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.userMessage()) } }
+        }
+    }
+
+    /**
+     * Marks the listed hacks that are updates: known ones at once, then the others one by one
+     * (each needs the hack's details, so this goes on in the background at the API's pace).
+     */
+    private fun findUpdates() {
+        val updates = pendingUpdates ?: return
+        updatesJob?.cancel()
+        updatesJob = viewModelScope.launch {
+            val known = updates.known()
+            fun mark(id: Long, previous: Long?) {
+                if (previous != null) _state.update { it.copy(updates = it.updates + (id to previous)) }
+            }
+            val ids = _state.value.results.map { it.id }
+            ids.forEach { id -> mark(id, known[id]) }
+            for (id in ids.filterNot { it in known }) {
+                // On an error (e.g. the rate limit) stop; the next load tries again.
+                val previous = try {
+                    updates.previousVersionOf(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    return@launch
+                }
+                mark(id, previous)
+            }
         }
     }
 }
