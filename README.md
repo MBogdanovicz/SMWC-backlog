@@ -86,18 +86,17 @@ Without the key, the release build is left unsigned.
 
 ### Publishing a release (GitHub Actions + Obtainium)
 
-Pushing a version tag builds, tests and signs the APK on GitHub and attaches it to a GitHub release, where Obtainium finds it:
+Pushing a version tag builds, tests and signs the APK on GitHub and attaches it to a GitHub release, where Obtainium finds it. `release.sh` does it all in one command: it commits every change with the given message, pushes `main`, bumps the latest tag (`major`, `minor` or `patch`) and pushes the new tag:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+./release.sh minor "Add update chip to the waiting list"
 ```
 
-The version comes from the tag (`v1.2.3` → versionName 1.2.3, versionCode 1002003), so `app/build.gradle.kts` does not need editing; tags must look like `v1.2.3` and always go up. The workflow (`.github/workflows/release.yml`) runs in the `release` environment, which waits for the owner's approval (Actions → the run → Review deployments → Approve) and holds the signing secrets.
+The version comes from the tag (`v1.2.3` → versionName 1.2.3, versionCode 1002003), so `app/build.gradle.kts` does not need editing; tags must look like `v1.2.3` and always go up. The workflow (`.github/workflows/release.yml`) runs in the `release` environment, which only version tags may use and which holds the signing secrets.
 
 One-time setup in the repository's Settings:
 
-1. Environments → New environment `release` → Required reviewers: yourself (with "Prevent self-review" off). Optionally, under Deployment branches and tags, allow only tags matching `v*.*.*`.
+1. Environments → New environment `release` → Deployment branches and tags: allow only tags matching `v*.*.*` (no required reviewers, so a pushed tag publishes without a manual approval).
 2. In that environment, add these secrets:
    - `RELEASE_KEYSTORE_BASE64`: the release key encoded as text, e.g. `base64 -i ~/.android/smwc-release.jks | pbcopy`
    - `RELEASE_KEY_ALIAS`: `smwc`

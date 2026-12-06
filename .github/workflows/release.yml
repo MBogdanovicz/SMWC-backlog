@@ -1,10 +1,11 @@
-# Builds, tests and publishes a signed release APK when a version tag (v1.2.3) is pushed.
+# Builds, tests and publishes a signed release APK when a version tag (v1.2.3) is pushed
+# (./release.sh does the commit, version bump and tag in one command).
 # Obtainium on the devices picks up the APK attached to the GitHub release.
 #
 # Safety:
 # - Only people who can push tags to this repository can start it (not forks or pull requests).
-# - The job runs in the "release" environment, which requires the owner's approval in GitHub
-#   before it starts; the signing key and passwords are secrets of that environment only.
+# - The job runs in the "release" environment, limited to v*.*.* tags; the signing key and
+#   passwords are secrets of that environment only.
 # - Third-party actions are pinned to exact commits (the version is in the comment).
 name: Release
 
